@@ -41,7 +41,7 @@ Config.NPCs = {
         text = "Welcome to the city"
     },
 }
-
+```
 
 ## License
 This project is licensed under the MIT License. See the LICENSE file for details.

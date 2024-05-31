@@ -25,23 +25,23 @@
 ## Configuration
 Edit the config.lua file to customize your NPCs and their behaviors. Below is an example of how to configure an NPC:
 
-    ```lua
-    Config.NPCs = {
-        {
-            model = "mp_m_freemode_01",
-            coords = vector4(-461.3892517089844, 1112.4698486328125, 331.4231567382813, -90),
-            face = { shapefirst = 10, shapesecond = 0, mixpercentage = 0.5 },
-            hair = { drawableId = 0, textureId = 0, paletteId = 1 },
-            arms = { drawableId = 0, textureId = 0, paletteId = 1 },
-            pants = { drawableId = 0, textureId = 0, paletteId = 1 },
-            shoes = { drawableId = 0, textureId = 0, paletteId = 1 },
-            accs = { drawableId = 0, textureId = 0, paletteId = 1 },
-            jbib = { drawableId = 0, textureId = 0, paletteId = 1 },
-            animation = { dict = "gestures@m@standing@casual", name = "gesture_hello" },
-            text = "Welcome to the city"
-        },
-    }
-    ```
+```lua
+Config.NPCs = {
+    {
+        model = "mp_m_freemode_01",
+        coords = vector4(-461.3892517089844, 1112.4698486328125, 331.4231567382813, -90),
+        face = { shapefirst = 10, shapesecond = 0, mixpercentage = 0.5 },
+        hair = { drawableId = 0, textureId = 0, paletteId = 1 },
+        arms = { drawableId = 0, textureId = 0, paletteId = 1 },
+        pants = { drawableId = 0, textureId = 0, paletteId = 1 },
+        shoes = { drawableId = 0, textureId = 0, paletteId = 1 },
+        accs = { drawableId = 0, textureId = 0, paletteId = 1 },
+        jbib = { drawableId = 0, textureId = 0, paletteId = 1 },
+        animation = { dict = "gestures@m@standing@casual", name = "gesture_hello" },
+        text = "Welcome to the city"
+    },
+}
+
 
 ## License
 This project is licensed under the MIT License. See the LICENSE file for details.

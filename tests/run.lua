@@ -33,5 +33,6 @@ env.GetConvar = function(key) if key == 'jonathan_npc_greeter' then return 'samp
 load('server/identifiers.lua')
 check(env.Config.NPCIdentifiers[1].identifier == 'sample', 'server-only greeter setting')
 client(sandbox, check)
+dofile('tests/stream.lua')(sandbox, check)
 server(sandbox, check)
 print(('%d checks passed'):format(total))

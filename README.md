@@ -40,7 +40,9 @@ table.insert(Config.NPCs, {
 })
 ```
 
-Models accept names, integer hashes and decimal hash strings. Start custom model resources first. For a scenario, use `animation = 'WORLD_HUMAN_STAND_IMPATIENT'`. Omit `animation` and `text` for a silent bystander.
+Models accept names, integer hashes and decimal hash strings. Static placements and saved appearances share one pending model request even when one uses a name and the other uses a signed or unsigned hash. Start custom model resources first.
+
+For a scenario, use `animation = 'WORLD_HUMAN_STAND_IMPATIENT'`. Omit `animation` and `text` for a silent bystander.
 
 | Setting | Default | Effect |
 | --- | ---: | --- |

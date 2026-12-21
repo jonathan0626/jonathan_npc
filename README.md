@@ -11,6 +11,10 @@ Place local NPCs in a FiveM world and give them a greeting, a looping animation 
   <a href="#verify">Verify</a>
 </p>
 
+<img src="./docs/images/gameplay.png" width="100%" alt="An in-game merchant with a custom appearance beside a Traditional Chinese conversation panel">
+
+<p align="center"><sub>In game · Merchant NPC on a live FiveM server. The dialogue panel is a separate resource.</sub></p>
+
 ## Install
 
 From the server data directory, clone the resource alongside your other FiveM scripts.

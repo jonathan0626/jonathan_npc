@@ -82,4 +82,9 @@ lua tests/run.lua
 
 In FiveM, restart `jonathan_npc` and visit the observatory at `(-461.39, 1112.47, 331.42)`. Within 10 m the pedestrian starts a coffee animation and the husky sits nearby. Within 8 m the label appears. Walk beyond 90 m, return and check that each ped appears once. Stop the resource to check cleanup.
 
+<p align="center">
+  <a href="https://github.com/jonathan0626#fivem-scripts"><picture><source media="(max-width: 720px)" srcset="./docs/images/j-tech/all-mobile.svg"><img width="100%" src="./docs/images/j-tech/all.svg" alt="J-Tech Scripts — All 12 FiveM scripts"></picture></a><br>
+  <a href="https://github.com/jonathan0626/jonathan_object"><picture><source media="(max-width: 720px)" srcset="./docs/images/j-tech/object-mobile.svg"><img width="33.33%" src="./docs/images/j-tech/object.svg" alt="World Objects — Props and prompts"></picture></a><a href="https://github.com/jonathan0626/jonathan_propmenu"><picture><source media="(max-width: 720px)" srcset="./docs/images/j-tech/propmenu-mobile.svg"><img width="33.33%" src="./docs/images/j-tech/propmenu.svg" alt="Prop Menu — Inspect 3D models"></picture></a><a href="https://github.com/jonathan0626/jonathan_animal"><picture><source media="(max-width: 720px)" srcset="./docs/images/j-tech/animal-mobile.svg"><img width="33.33%" src="./docs/images/j-tech/animal.svg" alt="Wildlife — Capture animals"></picture></a>
+</p>
+
 [MIT license](LICENSE)

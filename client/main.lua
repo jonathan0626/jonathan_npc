@@ -1,234 +1,233 @@
-Citizen.CreateThread(function()
-    for i, npc in pairs(Config.NPCs) do
-        RequestModel(GetHashKey(npc.model))
-        while not HasModelLoaded(GetHashKey(npc.model)) do
-            Wait(500)
-        end
+local roster, bySlot, labels = {}, {}, {}
+local function distance(value, default)
+    return math.max(0, tonumber(value) or default)
+end
 
-        local ped = CreatePed(4, GetHashKey(npc.model), npc.coords.x,npc.coords.y,npc.coords.z-1, npc.coords.w,false, false)
-            --SetPedComponentVariation(ped, 0, npc.face.drawableId, npc.face.textureId, npc.face.paletteId) --face
-            SetPedComponentVariation(ped, 2, npc.hair.drawableId, npc.hair.textureId, npc.hair.paletteId) --hair
-            SetPedComponentVariation(ped, 3, npc.arms.drawableId, npc.arms.textureId, npc.arms.paletteId) --arms
-            SetPedComponentVariation(ped, 4, npc.pants.drawableId, npc.pants.textureId, npc.pants.paletteId) --pants
-            SetPedComponentVariation(ped, 6, npc.shoes.drawableId, npc.shoes.textureId, npc.shoes.paletteId) --shoes
-            SetPedComponentVariation(ped, 8, npc.accs.drawableId, npc.accs.textureId, npc.accs.paletteId) --accs
-            SetPedComponentVariation(ped, 11, npc.jbib.drawableId, npc.jbib.textureId, npc.jbib.paletteId) --jbib
+local animRange = distance(Config.AnimDistance, 10)
+local textRange = distance(Config.TextDistance, 8)
+local spawnRange = math.max(distance(Config.SpawnDistance, 70), animRange, textRange)
+local exitRange = math.max(distance(Config.DespawnDistance, 90), spawnRange)
+local spawnSq, exitSq = spawnRange * spawnRange, exitRange * exitRange
+local animSq, textSq = animRange * animRange, textRange * textRange
+local timeout = math.max(250, tonumber(Config.LoadTimeoutMs) or 8000)
 
-            if npc.haircolor ~= nil and npc.skin ~= nil then
-            SetEntityAlpha(ped, 0.0, false)
-            SetPedHeadBlendData(ped, 0,0,0,0,0,0,0,0,0, false)
-            Wait(100)
-            ResetEntityAlpha(ped)
-            --SetPedHeadBlendData(ped, npc.face.shapefirst, npc.face.shapesecond, 0, 0,0, 0, npc.face.mixpercentage,0,0, false)
-            SetPedHeadBlendData(ped, npc.face.shapefirst, npc.face.shapesecond, 0, npc.skin.skinfirst, npc.skin.skinsecond, 0, npc.face.mixpercentage, npc.skin.mixpercentage,0, false)
-            Wait(500)
-            SetPedHairColor(ped, npc.haircolor.first, npc.haircolor.second) --hair color
-            end
+local function elapsed(now, previous)
+    return (now - previous) & 0xffffffff
+end
 
-            Citizen.CreateThread(function()
-                local isPlayingAnim = false
-                local wavedFlag = false
-            
-                while true do
-                    Wait(0)
-                    local playerCoords = GetEntityCoords(GetPlayerPed(-1))
-            
-                    if GetDistanceBetweenCoords(playerCoords, npc.coords.x, npc.coords.y, npc.coords.z, true) < Config.AnimDistance then
-                        if not isPlayingAnim then
-                            if type(npc.animation) == 'string' then
-                                TaskStartScenarioInPlace(ped, npc.animation, 0, true)
-                                isPlayingAnim = true
-                            else
-                                RequestAnimDict(npc.animation.dict)
-                                while not HasAnimDictLoaded(npc.animation.dict) do
-                                    Wait(1)
-                                end
-                                if npc.animation.dict == "gestures@m@standing@casual" and npc.animation.name == "gesture_hello" then
-                                    if not wavedFlag and GetScriptTaskStatus(ped, 0x4924437D) == 7 then
-                                        TaskPlayAnim(ped, npc.animation.dict, npc.animation.name, 8.0, -8.0, -1, 1, 0, false, false, false)
-                                        wavedFlag = true
-                                        Citizen.Wait(1000)
-                                        ClearPedTasks(ped)
-                                        wavedFlag = false
-                                        Wait(10000) -- here we add some delay before the next iteration
-                                    end
-                                else
-                                    TaskPlayAnim(ped, npc.animation.dict, npc.animation.name, 8.0, -8.0, -1, 1, 0, false, false, false)
-                                    isPlayingAnim = true
-                                end
-                            end
-                        end
-                    elseif GetDistanceBetweenCoords(playerCoords, npc.coords.x, npc.coords.y, npc.coords.z, true) >= Config.AnimDistance then
-                        if isPlayingAnim or wavedFlag then
-                            ClearPedTasks(ped)
-                            isPlayingAnim = false
-                            wavedFlag = false
-                        end
-                    end
-                end
-            end)      
+local function hash(model)
+    -- Saved looks may contain decimal strings for signed or unsigned hashes.
+    if type(model) == 'string' and not model:match('^%s*[+-]?%d+%s*$') then
+        if model:find('%S') then return GetHashKey(model) end
+        return
+    end
+    local value = math.tointeger(model)
+    if value and value >= -0x80000000 and value <= 0xffffffff then return value end
+end
 
-        SetEntityInvincible(ped, true)
-        FreezeEntityPosition(ped, true)
-        SetBlockingOfNonTemporaryEvents(ped, true)
-        SetEntityCollision(ped, false,false)
+local function add(entry, slot)
+    if type(entry) ~= 'table' then return end
+    local pos = entry.coords
+    if type(pos) ~= 'table' and type(pos) ~= 'vector4' and type(pos) ~= 'vector3' then return end
+    if type(pos.x) ~= 'number' or type(pos.y) ~= 'number' or type(pos.z) ~= 'number' then return end
+    local npc = { pos = pos, slot = slot, animation = entry.animation }
+    if type(entry.text) == 'string' and entry.text ~= '' then npc.text = entry.text end
+    if slot then
+        bySlot[slot] = npc
+    else
+        npc.look, npc.model = entry, hash(entry.model)
+        if not npc.model then return end
+    end
+    roster[#roster + 1] = npc
+end
 
-        -- For floating text, you'll need to implement it yourself or use an existing solution
-        -- Here's a simple implementation:
-        Citizen.CreateThread(function()
-            while true do
-                Wait(0)
-                local playerCoords = GetEntityCoords(GetPlayerPed(-1))
-                if GetDistanceBetweenCoords(playerCoords, npc.coords.x, npc.coords.y, npc.coords.z, true) < 8.0 then
-                    DrawText3D(npc.coords.x, npc.coords.y, npc.coords.z + 1, npc.text)
-                end
-            end
-        end)
+for _, entry in pairs(Config.NPCs or {}) do add(entry) end
+
+RegisterNetEvent('jonathan_npc:placements', function(entries)
+    if source ~= 65535 then return end
+    for slot, entry in ipairs(entries) do
+        if not bySlot[slot] then add(entry, slot) end
     end
 end)
 
-
-
-
---Get Identifier NPC
-Citizen.CreateThread(function()
-    for i, npc in pairs(Config.NPCIdentifiers) do
-        TriggerServerEvent('getNPCSkin', npc.identifier, npc)
+RegisterNetEvent('setNPCSkin', function(look, slot)
+    local npc = bySlot[slot]
+    if source ~= 65535 or not npc or not npc.requested then return end
+    npc.requested = nil
+    local model = look and hash(look.model)
+    if model then
+        npc.model, npc.look, npc.received = model, look, GetGameTimer()
+    else
+        npc.failed = GetGameTimer()
     end
 end)
 
-RegisterNetEvent('setNPCSkin')
-AddEventHandler('setNPCSkin', function(skin, npc)
-    RequestModel(GetHashKey(skin.model))
-    while not HasModelLoaded(GetHashKey(skin.model)) do
-        Wait(1)
+-- One active asset per NPC. Shared loads are released by the last consumer.
+local models = { refs = {}, request = RequestModel, loaded = HasModelLoaded, release = SetModelAsNoLongerNeeded }
+local dicts = { refs = {}, request = RequestAnimDict, loaded = HasAnimDictLoaded, release = RemoveAnimDict }
+
+local function release(npc)
+    local pool, key = npc.pool, npc.asset
+    if not pool then return end
+    local count = pool.refs[key] - 1
+    if count == 0 then
+        pool.release(key)
+        pool.refs[key] = nil
+    else
+        pool.refs[key] = count
     end
-    local ped = CreatePed(4, GetHashKey(skin.model), npc.coords.x, npc.coords.y, npc.coords.z-1, npc.coords.w, false, true)
+    npc.pool, npc.asset, npc.started = nil, nil, nil
+end
 
-    -- Apply face features
-    for featureIndex, featureValue in pairs(skin.faceFeatures) do
-        SetPedFaceFeature(ped, featureIndex, featureValue)
-    end   
+local function ready(npc, pool, key, now)
+    if not npc.pool then
+        local count = pool.refs[key] or 0
+        if count == 0 then pool.request(key) end
+        pool.refs[key] = count + 1
+        npc.pool, npc.asset, npc.started = pool, key, now
+    end
+    if pool.loaded(key) then return true end
+    if elapsed(now, npc.started) >= timeout then
+        release(npc)
+        npc.failed = now
+        print(('[jonathan_npc] Timed out loading %s'):format(key))
+    end
+    return false
+end
 
-    for _, componentData in pairs(skin.components) do
-        if componentData.component_id and componentData.drawable and componentData.texture then
-            SetPedComponentVariation(ped, componentData.component_id, componentData.drawable, componentData.texture, 0)
+local function remove(npc)
+    release(npc)
+    if npc.ped and DoesEntityExist(npc.ped) then DeletePed(npc.ped) end
+    npc.ped, npc.playing, npc.wave = nil, nil, nil
+end
+
+local lastLookup
+local function spawn(npc, now)
+    if npc.slot and not npc.pool and (not npc.look or elapsed(now, npc.received) >= 300000) then
+        if npc.requested and elapsed(now, npc.requested) < 15000 then return end
+        if lastLookup and elapsed(now, lastLookup) < 100 then return end
+        lastLookup, npc.requested = now, now
+        TriggerServerEvent('getNPCSkin', npc.slot)
+        return
+    end
+
+    local model, pos = npc.model, npc.pos
+    if not npc.pool and not (IsModelInCdimage(model) and IsModelAPed(model)) then
+        if not npc.warned then
+            print(('[jonathan_npc] Missing ped model %s. Check resource order.'):format(npc.look.model))
+            npc.warned = true
         end
+        npc.failed = now
+        return
     end
-
-
-    -- SetPedHeadBlendData(ped,1, 1, 1, 1, 1, 1, 0.5, 0.5, 1.0, false) --Refresh the appearance
-    SetPedHeadBlendData(ped, 0,0,0,0,0,0,0,0,0, false)
-    Wait(100)
-    SetPedHairColor(ped, skin.hair.color, skin.hair.highlight)
-    SetPedEyeColor(ped, skin.eyeColor)
-    SetPedHeadBlendData(ped, skin.headBlend.shapeFirst, skin.headBlend.shapeSecond, 0, skin.headBlend.skinFirst, skin.headBlend.skinSecond, 0, skin.headBlend.skinMix, skin.headBlend.shapeMix, 0, false)   
-    
-    -- Apply head overlays
-    for overlayIndex, overlayData in pairs(skin.headOverlays) do
-        SetPedHeadOverlay(ped, overlayIndex, overlayData.style, overlayData.opacity)
-        SetPedHeadOverlayColor(ped, overlayIndex, 1, overlayData.color, overlayData.color)
+    if not ready(npc, models, model, now) then return end
+    local ped = CreatePed(4, model, pos.x, pos.y, pos.z - 1.0, pos.w or 0.0, false, true)
+    release(npc)
+    if not ped or ped == 0 or not DoesEntityExist(ped) then
+        npc.failed = now
+        return
     end
-
-    Citizen.CreateThread(function()
-        local isPlayingAnim = false
-        local wavedFlag = false
-    
-        while true do
-            Wait(0)
-            local playerCoords = GetEntityCoords(GetPlayerPed(-1))
-    
-            if GetDistanceBetweenCoords(playerCoords, npc.coords.x, npc.coords.y, npc.coords.z, true) < Config.AnimDistance then
-                if not isPlayingAnim then
-                    if type(npc.animation) == 'string' then
-                        TaskStartScenarioInPlace(ped, npc.animation, 0, true)
-                        isPlayingAnim = true
-                    else
-                        RequestAnimDict(npc.animation.dict)
-                        while not HasAnimDictLoaded(npc.animation.dict) do
-                            Wait(1)
-                        end
-                        if npc.animation.dict == "gestures@m@standing@casual" and npc.animation.name == "gesture_hello" then
-                            if not wavedFlag and GetScriptTaskStatus(ped, 0x4924437D) == 7 then
-                                TaskPlayAnim(ped, npc.animation.dict, npc.animation.name, 8.0, -8.0, -1, 1, 0, false, false, false)
-                                wavedFlag = true
-                                Citizen.Wait(1000)
-                                ClearPedTasks(ped)
-                                wavedFlag = false
-                                Wait(10000) -- here we add some delay before the next iteration
-                            end
-                        else
-                            TaskPlayAnim(ped, npc.animation.dict, npc.animation.name, 8.0, -8.0, -1, 1, 0, false, false, false)
-                            isPlayingAnim = true
-                        end
-                    end
-                end
-            elseif GetDistanceBetweenCoords(playerCoords, npc.coords.x, npc.coords.y, npc.coords.z, true) >= Config.AnimDistance then
-                if isPlayingAnim or wavedFlag then
-                    ClearPedTasks(ped)
-                    isPlayingAnim = false
-                    wavedFlag = false
-                end
-            end
-        end
-    end)    
-
-    
-
+    npc.ped = ped
+    SetEntityAsMissionEntity(ped, true, true)
     SetEntityInvincible(ped, true)
     FreezeEntityPosition(ped, true)
     SetBlockingOfNonTemporaryEvents(ped, true)
-    SetEntityCollision(ped, false,false)
-
-    Citizen.CreateThread(function()
-        while true do
-            Wait(0)
-            local playerCoords = GetEntityCoords(GetPlayerPed(-1))
-            if GetDistanceBetweenCoords(playerCoords, npc.coords.x, npc.coords.y, npc.coords.z, true) < 8.0 then
-                local zAdjust = IsPedMale(ped) and 1 or 1
-                DrawText3D(npc.coords.x, npc.coords.y, npc.coords.z + zAdjust, npc.text)
-            end
-        end
-    end)
-end)
-
-
-
-function DrawText3D(x, y, z, text)
-    local onScreen, _x, _y = World3dToScreen2d(x, y, z)
-    local px, py, pz = table.unpack(GetGameplayCamCoords())
-    local scale = ((1 / GetDistanceBetweenCoords(px, py, pz, x, y, z)) * 2) / (1 / GetGameplayCamFov()) * 100
-
-    if onScreen then
-        SetTextScale(0.4, 0.4)
-        SetTextFont(0)
-        SetTextProportional(1)
-        SetTextColour(255, 255, 255, 215)
-        SetTextEntry("STRING")
-        SetTextCentre(1)
-        AddTextComponentString(text)
-        DrawText(_x, _y)
-    end
+    SetEntityCollision(ped, false, false)
+    ApplyNPCAppearance(ped, model, npc.look)
 end
 
-
-
-   -- Add tattoos
-    -- Get current ped appearance
-    --SetPedHeadBlendData(ped, 0, 0, 0, 0, 0, 0, 0, 0, 0, false) -- Refresh the appearance
-    --local currentAppearance = exports.apple_appearance:getPedAppearance(ped)
-
-    -- Loop through each zone in the skin's tattoos
- --[[   for zone, tattoos in pairs(skin.tattoos) do
-        if #tattoos > 0 then  -- only process zones with tattoos
-            for _, tattoo in pairs(tattoos) do
-                print("Adding tattoo: "..tattoo.name.." in collection: "..tattoo.collection)  -- print out tattoo being added
-                -- Add the tattoo to the current appearance
-                table.insert(currentAppearance.tattoos[zone], {collection = tattoo.collection, name = tattoo.name})
-            end
-        else
-            print("No tattoos for zone: "..zone)  -- print out zones without tattoos
-        end
+local function animate(npc, nearby, now)
+    local anim, ped = npc.animation, npc.ped
+    if not nearby then
+        if npc.playing then ClearPedTasks(ped) end
+        npc.playing = nil
+        release(npc)
+        return
     end
+    if npc.wave and elapsed(now, npc.wave) >= 1000 then npc.playing = nil end
+    if npc.playing or not anim or npc.failed then return end
+    if type(anim) == 'string' then
+        if anim ~= '' then
+            TaskStartScenarioInPlace(ped, anim, 0, true)
+            npc.playing = true
+        end
+        return
+    end
+    if type(anim) ~= 'table' or type(anim.dict) ~= 'string' or type(anim.name) ~= 'string' then return end
+    local wave = anim.dict == 'gestures@m@standing@casual' and anim.name == 'gesture_hello'
+    if wave and npc.wave and elapsed(now, npc.wave) < 11000 then return end
+    if not npc.pool and not DoesAnimDictExist(anim.dict) then
+        npc.failed = now
+        return
+    end
+    if not ready(npc, dicts, anim.dict, now) then return end
+    TaskPlayAnim(ped, anim.dict, anim.name, 8.0, -8.0, wave and 1000 or -1, wave and 0 or 1, 0.0, false, false, false)
+    npc.playing = true
+    if wave then npc.wave = now end
+end
 
-    exports.apple_appearance:setPedAppearance(ped, currentAppearance)]]
+local function update(npc, d2, now)
+    if npc.ped and not DoesEntityExist(npc.ped) then remove(npc) end
+    if d2 > exitSq then
+        if npc.ped or npc.pool then remove(npc) end
+        return
+    end
+    if npc.failed and elapsed(now, npc.failed) >= 30000 then npc.failed = nil end
+    if not npc.ped and d2 <= spawnSq and not npc.failed then spawn(npc, now) end
+    if not npc.ped then
+        if d2 > spawnSq then release(npc) end
+        return
+    end
+    animate(npc, d2 < animSq, now)
+    if npc.text and d2 < textSq then labels[#labels + 1] = npc end
+end
+
+-- Keep native calls off the frame path except when drawing visible labels.
+CreateThread(function()
+    TriggerServerEvent('jonathan_npc:catalog')
+    while true do
+        local delay = 750
+        local now = GetGameTimer()
+        local player = GetEntityCoords(PlayerPedId())
+        for i = #labels, 1, -1 do labels[i] = nil end
+        for _, npc in ipairs(roster) do
+            local p = npc.pos
+            local x, y, z = p.x - player.x, p.y - player.y, p.z - player.z
+            local d2 = x*x + y*y + z*z
+            update(npc, d2, now)
+            if d2 <= exitSq then delay = 200 end
+        end
+        Wait(delay)
+    end
+end)
+
+function DrawText3D(x, y, z, text)
+    local visible, sx, sy = World3dToScreen2d(x, y, z)
+    if not visible then return end
+    SetTextScale(0.4, 0.4)
+    SetTextFont(0)
+    SetTextProportional(true)
+    SetTextColour(255, 255, 255, 215)
+    SetTextCentre(true)
+    SetTextEntry('STRING')
+    AddTextComponentString(text)
+    DrawText(sx, sy)
+end
+
+CreateThread(function()
+    while true do
+        for _, npc in ipairs(labels) do
+            local p = npc.pos
+            DrawText3D(p.x, p.y, p.z + 1.0, npc.text)
+        end
+        Wait(#labels > 0 and 0 or 200)
+    end
+end)
+
+local function cleanup(name)
+    if name ~= GetCurrentResourceName() then return end
+    for _, npc in ipairs(roster) do remove(npc) end
+end
+
+AddEventHandler('onResourceStop', cleanup)
+AddEventHandler('onClientResourceStop', cleanup)

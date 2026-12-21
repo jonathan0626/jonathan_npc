@@ -1,53 +1,79 @@
-# Jonathan_NPC
+<picture>
+  <source media="(max-width: 640px)" srcset="./docs/images/cover-mobile.webp">
+  <img src="./docs/images/cover.webp" width="100%" alt="Custom NPCs · FiveM">
+</picture>
 
-## Introduction
+Place local NPCs in a FiveM world and give them a greeting, a looping animation or a floating label when players approach.
 
-**Jonathan_NPC** is a FiveM script that allows you to create and manage customizable NPCs in GTA V. You can define NPCs with specific models, animations, and floating text, as well as fetch player appearances based on unique identifiers.
+<p align="center">
+  <a href="#install">Install</a> &nbsp;·&nbsp;
+  <a href="#configure">Configure</a> &nbsp;·&nbsp;
+  <a href="#verify">Verify</a>
+</p>
 
-## Features
+## Install
 
-- Create NPCs with detailed configurations
-- Define NPC animations and floating text
-- Fetch and apply player appearances using unique identifiers
+From the server data directory, clone the resource alongside your other FiveM scripts.
 
-## Installation
-
-1. Clone the repository to your FiveM resources directory:
-   ```sh
-   git clone https://github.com/JonathanPeng0626/jonathan_npc.git
-   ```
-
-2. Add the resource to your server configuration file:
-    ```cfg
-    ensure jonathan_npc
-    ```
-
-## Configuration
-Edit the config.lua file to customize your NPCs and their behaviors. Below is an example of how to configure an NPC:
-
-```lua
-Config.NPCs = {
-    {
-        model = "mp_m_freemode_01",
-        coords = vector4(-461.3892517089844, 1112.4698486328125, 331.4231567382813, -90),
-        face = { shapefirst = 10, shapesecond = 0, mixpercentage = 0.5 },
-        hair = { drawableId = 0, textureId = 0, paletteId = 1 },
-        arms = { drawableId = 0, textureId = 0, paletteId = 1 },
-        pants = { drawableId = 0, textureId = 0, paletteId = 1 },
-        shoes = { drawableId = 0, textureId = 0, paletteId = 1 },
-        accs = { drawableId = 0, textureId = 0, paletteId = 1 },
-        jbib = { drawableId = 0, textureId = 0, paletteId = 1 },
-        animation = { dict = "gestures@m@standing@casual", name = "gesture_hello" },
-        text = "Welcome to the city"
-    },
-}
+```sh
+git clone https://github.com/jonathan0626/jonathan_npc.git resources/jonathan_npc
 ```
 
-## License
-This project is licensed under the MIT License. See the LICENSE file for details.
+Add this line to `server.cfg` and restart the server.
 
-## Contributing
-Contributions are welcome! Please feel free to submit a Pull Request.
+```cfg
+ensure jonathan_npc
+```
 
-## Contact
-If you have any questions or feedback, please feel free to reach out to me. Your input is greatly appreciated.
+The pedestrian and husky use stock models at Galileo Observatory. Static placements run without ESX or a database.
+
+## Configure
+
+Add an entry to `Config.NPCs` in [config.lua](config.lua). The fourth coordinate sets the heading in degrees. The ped spawns one unit below the supplied Z coordinate.
+
+```lua
+table.insert(Config.NPCs, {
+    model = 'a_m_m_business_01',
+    coords = vector4(-1040.178, -2734.136, 20.169, 162.255),
+    animation = { dict = 'gestures@m@standing@casual', name = 'gesture_hello' },
+    text = 'Welcome to the city'
+})
+```
+
+Models accept names, integer hashes and decimal hash strings. Start custom model resources first. For a scenario, use `animation = 'WORLD_HUMAN_STAND_IMPATIENT'`. Omit `animation` and `text` for a silent bystander.
+
+| Setting | Default | Effect |
+| --- | ---: | --- |
+| `SpawnDistance` | 70 m | Create the local ped when a player approaches. |
+| `DespawnDistance` | 90 m | Remove it beyond the outer radius to avoid repeated spawns at the boundary. |
+| `AnimDistance` | 10 m | Start or stop the animation. The greeting repeats every 11 seconds. |
+| `TextDistance` | 8 m | Draw nonempty labels in range. |
+| `LoadTimeoutMs` | 8000 ms | Stop waiting for a model or animation dictionary and retry later. |
+
+Two client workers handle all placements. One checks proximity every 200 ms nearby or 750 ms when distant. The other draws active labels each frame and sleeps when none are in range.
+
+### Saved appearances
+
+The optional airport greeter uses the same spot as the example above. Choose one placement. Start [oxmysql](https://github.com/overextended/oxmysql) before this resource and put the identifier in a **private, uncommitted server configuration**.
+
+```cfg
+set jonathan_npc_greeter "REPLACE_WITH_APPROVED_IDENTIFIER"
+ensure oxmysql
+ensure jonathan_npc
+```
+
+Use plain `set`. Keep the value out of `setr`, `sets` and shared Lua files. For older installations, remove real identifiers from `Config.NPCIdentifiers` in `config.lua`. Move placements into [server/identifiers.lua](server/identifiers.lua) and read each key from a separate server variable. Existing shared entries still load, but clients receive shared files.
+
+The server resolves configured slots against `users.identifier`. The `users.skin` JSON must have a `model` and can include `components`, `headBlend`, `faceFeatures`, `headOverlays`, `hair` and `eyeColor`. Concurrent lookups share a query and successful results are cached for five minutes. Only use appearances approved for display to all players.
+
+## Verify
+
+Run the mocked client and server checks from the resource directory with Lua 5.4.
+
+```sh
+lua tests/run.lua
+```
+
+In FiveM, restart `jonathan_npc` and visit the observatory at `(-461.39, 1112.47, 331.42)`. Within 10 m the pedestrian starts a coffee animation and the husky sits nearby. Within 8 m the label appears. Walk beyond 90 m, return and check that each ped appears once. Stop the resource to check cleanup.
+
+[MIT license](LICENSE)

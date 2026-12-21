@@ -16,13 +16,15 @@ local function elapsed(now, previous)
 end
 
 local function hash(model)
-    -- Saved looks may contain decimal strings for signed or unsigned hashes.
+    -- The streaming pool must count every spelling of a model under one key.
     if type(model) == 'string' and not model:match('^%s*[+-]?%d+%s*$') then
-        if model:find('%S') then return GetHashKey(model) end
-        return
+        if not model:find('%S') then return end
+        model = GetHashKey(model)
     end
     local value = math.tointeger(model)
-    if value and value >= -0x80000000 and value <= 0xffffffff then return value end
+    if not value or value < -0x80000000 or value > 0xffffffff then return end
+    if value > 0x7fffffff then return value - 0x100000000 end
+    return value
 end
 
 local function add(entry, slot)

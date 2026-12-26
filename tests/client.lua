@@ -29,6 +29,9 @@ return function(sandbox, check)
     function env.HasModelLoaded(hash) return hash ~= hashes.never end
     function env.HasAnimDictLoaded(dict) return dict ~= 'slow' end
     function env.DoesEntityExist(ped) return live[ped] end
+    local networked, replaced
+    function env.NetworkGetEntityIsNetworked(ped) return ped == networked end
+    function env.GetEntityModel(ped) return ped == replaced and 999 or (ped & 0xffffffff) end
     function env.CreatePed(_, hash)
         assert(not live[hash], 'duplicate ped')
         live[hash] = true
@@ -92,15 +95,22 @@ return function(sandbox, check)
     point.x = 80
     tick(200)
     check(live[hashes.guard] and #calls.ClearPedTasks == 2, 'hysteresis keeps peds but clears tasks')
+    networked, replaced = hashes.guard, hashes.dog
     point.x = 95
     tick(200)
+    check(live[networked] and live[replaced], 'moving away does not delete networked or unrelated replacements')
+    live[networked], live[replaced] = nil, nil
+    networked, replaced = nil, nil
     check(next(live) == nil, 'distant peds removed')
     point.x = 0
     tick(200)
     check(live[hashes.guard] and #calls.TriggerServerEvent == 2, 'return reuses saved appearance')
     events.onClientResourceStop('other')
     check(live[hashes.guard], 'unrelated resource ignored')
+    networked = hashes.dog
     events.onResourceStop('jonathan_npc')
+    check(live[networked], 'resource stop leaves a reused handle untouched')
+    live[networked] = nil
     check(next(live) == nil, 'stop removes all peds')
     events.onClientResourceStop('jonathan_npc')
     check(#calls.RemoveAnimDict == 3, 'each animation dictionary released exactly once')

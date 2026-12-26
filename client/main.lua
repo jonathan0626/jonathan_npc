@@ -97,9 +97,16 @@ local function ready(npc, pool, key, now)
     return false
 end
 
+-- Entity handles can be recycled while the proximity worker sleeps.
+local function ownsPed(npc)
+    local ped = npc.ped
+    return ped and DoesEntityExist(ped) and not NetworkGetEntityIsNetworked(ped)
+        and (GetEntityModel(ped) & 0xffffffff) == (npc.model & 0xffffffff)
+end
+
 local function remove(npc)
     release(npc)
-    if npc.ped and DoesEntityExist(npc.ped) then DeletePed(npc.ped) end
+    if ownsPed(npc) then DeletePed(npc.ped) end
     npc.ped, npc.playing, npc.wave = nil, nil, nil
 end
 
@@ -169,10 +176,13 @@ local function animate(npc, nearby, now)
 end
 
 local function update(npc, d2, now)
-    if npc.ped and not DoesEntityExist(npc.ped) then remove(npc) end
     if d2 > exitSq then
         if npc.ped or npc.pool then remove(npc) end
         return
+    end
+    if npc.ped and not ownsPed(npc) then
+        npc.ped = nil
+        remove(npc)
     end
     if npc.failed and elapsed(now, npc.failed) >= 30000 then npc.failed = nil end
     if not npc.ped and d2 <= spawnSq and not npc.failed then spawn(npc, now) end

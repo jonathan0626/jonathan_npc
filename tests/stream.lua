@@ -33,6 +33,8 @@ local function exercise(sandbox, check, nameHash)
         return spawns
     end
     function env.DoesEntityExist(id) return live[id] end
+    function env.NetworkGetEntityIsNetworked() return false end
+    function env.GetEntityModel() return nameHash end
     function env.DeletePed(id) live[id] = nil end
     for _, name in ipairs({
         'TriggerServerEvent', 'SetEntityAsMissionEntity', 'SetEntityInvincible', 'FreezeEntityPosition',
